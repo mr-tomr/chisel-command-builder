@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chisel Tunnel Command Builder</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #121a2b;
+      --panel-2: #182236;
+      --text: #eaf0ff;
+      --muted: #9fb0cf;
+      --accent: #6ea8fe;
+      --accent-2: #8bd3ff;
+      --danger: #ff6b6b;
+      --ok: #7ee787;
+      --border: #2a3a59;
+      --code: #08111f;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: linear-gradient(180deg, #0a0f1d 0%, #0d1423 100%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .wrap {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 32px 20px 56px;
+    }
+
+    h1, h2, h3 {
+      margin-top: 0;
+    }
+
+    .hero {
+      margin-bottom: 24px;
+    }
+
+    .hero h1 {
+      font-size: clamp(1.8rem, 3vw, 2.8rem);
+      margin-bottom: 8px;
+    }
+
+    .hero p {
+      color: var(--muted);
+      max-width: 820px;
+      line-height: 1.6;
+      margin: 0;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(320px, 0.9fr) minmax(420px, 1.4fr);
+      gap: 22px;
+      align-items: start;
+    }
+
+    .panel {
+      background: rgba(18, 26, 43, 0.96);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 16px 40px rgba(0,0,0,.2);
+    }
+
+    .panel h2 {
+      font-size: 1.2rem;
+      margin-bottom: 16px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .field {
+      margin-bottom: 14px;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      display: block;
+      font-weight: 700;
+      margin-bottom: 6px;
+      font-size: 0.92rem;
+    }
+
+    .hint {
+      display: block;
+      color: var(--muted);
+      font-size: 0.79rem;
+      margin-top: 5px;
+    }
+
+    input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 11px 12px;
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    textarea {
+      min-height: 88px;
+      resize: vertical;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(110, 168, 254, .12);
+    }
+
+    .invalid {
+      border-color: var(--danger) !important;
+      box-shadow: 0 0 0 3px rgba(255, 107, 107, .10) !important;
+    }
+
+    .error {
+      color: var(--danger);
+      font-size: 0.78rem;
+      margin-top: 5px;
+      min-height: 1em;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .primary {
+      background: var(--accent);
+      color: #08111f;
+    }
+
+    .secondary {
+      background: #24324e;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    button:disabled {
+      opacity: .45;
+      cursor: not-allowed;
+    }
+
+    .danger-btn {
+      background: #3a2029;
+      color: #ffd6d6;
+      border: 1px solid #66323f;
+    }
+
+    .status {
+      display: none;
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+    }
+
+    .status.error-box {
+      display: block;
+      background: rgba(255,107,107,.08);
+      border: 1px solid rgba(255,107,107,.35);
+      color: #ffd1d1;
+    }
+
+    .status.ok-box {
+      display: block;
+      background: rgba(126,231,135,.08);
+      border: 1px solid rgba(126,231,135,.35);
+      color: #d4ffd8;
+    }
+
+    .output-empty {
+      color: var(--muted);
+      line-height: 1.6;
+      padding: 6px 0 2px;
+    }
+
+    .cmd-section {
+      margin-bottom: 18px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      background: #10192a;
+    }
+
+    .cmd-section:last-child {
+      margin-bottom: 0;
+    }
+
+    .cmd-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: #17233a;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .cmd-title {
+      font-weight: 800;
+      font-size: 0.92rem;
+    }
+
+    .cmd-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .cmd-check {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .cmd-check input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--ok);
+      cursor: pointer;
+    }
+
+    .cmd-section.done {
+      border-color: rgba(126,231,135,.4);
+    }
+
+    .cmd-section.done .cmd-head {
+      background: rgba(126,231,135,.08);
+    }
+
+    .cmd-section.done .cmd-check {
+      color: var(--ok);
+    }
+
+    .copy-btn {
+      font-size: 0.78rem;
+      padding: 7px 10px;
+      background: #253654;
+      color: var(--text);
+      border: 1px solid #355078;
+    }
+
+    .progress-wrap {
+      position: sticky;
+      top: 12px;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding: 10px 14px;
+      background: rgba(18,26,43,.92);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .progress-track {
+      flex: 1;
+      height: 8px;
+      border-radius: 999px;
+      background: #0f1626;
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--ok));
+      transition: width .2s ease;
+    }
+
+    .progress-text {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    pre {
+      margin: 0;
+      padding: 14px;
+      background: var(--code);
+      color: #dbe7ff;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font: 0.88rem/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    .summary {
+      margin-bottom: 18px;
+      padding: 14px;
+      background: #10192a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px 18px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .summary-grid strong {
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .topology {
+      background: var(--code);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: #cfe0ff;
+      margin-bottom: 18px;
+      overflow-x: auto;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      background: rgba(110,168,254,.12);
+      color: var(--accent-2);
+      border: 1px solid rgba(110,168,254,.28);
+      margin-left: 8px;
+    }
+
+    @media (max-width: 860px) {
+      .grid { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: auto; }
+      .summary-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <h1>Chisel Tunnel Command Builder</h1>
+      <p>
+        Enter the tunnel details below. The page validates required values and builds the server, client, proxy,
+        verification, example tool usage, and cleanup commands for a Chisel pivot. This page is entirely client-side
+        and is suitable for static hosting such as GitHub Pages or Cloudflare Pages.
+      </p>
+    </section>
+
+    <section class="grid">
+      <div class="panel">
+        <h2>Tunnel Configuration</h2>
+
+        <div class="form-grid">
+          <div class="field">
+            <label for="tunnelMode">Tunnel Mode</label>
+            <select id="tunnelMode">
+              <option value="reverse-socks">Reverse SOCKS proxy (pivot dials out)</option>
+              <option value="reverse-forward">Reverse single port forward (pivot dials out)</option>
+              <option value="forward-socks">Forward SOCKS proxy (operator reaches pivot directly)</option>
+            </select>
+            <span class="hint">Reverse modes are for a pivot behind NAT/firewall that must connect out to the operator. Forward mode is for when the operator can already reach the pivot.</span>
+          </div>
+
+          <div class="field">
+            <label for="operatorOs">Operator OS</label>
+            <select id="operatorOs">
+              <option value="linux">Linux / Kali</option>
+              <option value="macos">macOS</option>
+              <option value="windows">Windows</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="pivotOs">Pivot OS</label>
+            <select id="pivotOs">
+              <option value="linux">Linux</option>
+              <option value="windows">Windows</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="operatorIp">Operator IP *</label>
+            <input id="operatorIp" placeholder="192.168.56.10" />
+            <span class="hint">Analyst system. In reverse modes this is where the Chisel server runs.</span>
+            <div class="error" id="operatorIpError"></div>
+          </div>
+
+          <div class="field">
+            <label for="chiselPort">Chisel Port *</label>
+            <input id="chiselPort" type="number" min="1" max="65535" value="8080" />
+            <span class="hint">TCP listening port for the Chisel server.</span>
+            <div class="error" id="chiselPortError"></div>
+          </div>
+
+          <div class="field">
+            <label for="pivotIp">Pivot IP</label>
+            <input id="pivotIp" placeholder="192.168.56.20" />
+            <span class="hint">Required for Forward mode (operator connects to this address). Optional otherwise, used in topology summary.</span>
+            <div class="error" id="pivotIpError"></div>
+          </div>
+
+          <div class="field">
+            <label for="pivotInternalIp">Pivot Internal IP</label>
+            <input id="pivotInternalIp" placeholder="10.10.20.10" />
+            <span class="hint">Optional, used for documentation/topology.</span>
+            <div class="error" id="pivotInternalIpError"></div>
+          </div>
+
+          <div class="field full">
+            <label for="remoteNetworks">Remote Network(s) *</label>
+            <textarea id="remoteNetworks" placeholder="10.10.20.0/24&#10;10.10.30.0/24"></textarea>
+            <span class="hint">One CIDR per line or comma-separated. Documents the scope reachable once traffic is routed through the pivot's SOCKS proxy.</span>
+            <div class="error" id="remoteNetworksError"></div>
+          </div>
+
+          <div class="field">
+            <label for="authCreds">Auth Credentials (user:pass)</label>
+            <input id="authCreds" placeholder="operator:changeme" />
+            <span class="hint">Optional. Adds --auth to both server and client so only your client can use the tunnel.</span>
+            <div class="error" id="authCredsError"></div>
+          </div>
+
+          <div class="field">
+            <label for="fingerprint">Pinned Fingerprint</label>
+            <input id="fingerprint" placeholder="(leave blank to skip pinning)" />
+            <span class="hint">Optional. Paste the fingerprint the server prints on startup to pin it with --fingerprint on the client.</span>
+            <div class="error" id="fingerprintError"></div>
+          </div>
+
+          <div class="field">
+            <label for="socksPort">SOCKS Port</label>
+            <input id="socksPort" type="number" min="1" max="65535" value="1080" />
+            <span class="hint">Used by SOCKS modes. This is the port the operator points proxychains/tools at (127.0.0.1).</span>
+            <div class="error" id="socksPortError"></div>
+          </div>
+
+          <div class="field">
+            <label for="fwdLocalPort">Forward: Local Port (operator)</label>
+            <input id="fwdLocalPort" type="number" min="1" max="65535" value="3389" />
+            <span class="hint">Used only in Reverse single port forward mode.</span>
+            <div class="error" id="fwdLocalPortError"></div>
+          </div>
+
+          <div class="field">
+            <label for="fwdRemoteHost">Forward: Remote Host</label>
+            <input id="fwdRemoteHost" placeholder="10.10.20.5" />
+            <span class="hint">Host reachable from the pivot's network. Used only in Reverse single port forward mode.</span>
+            <div class="error" id="fwdRemoteHostError"></div>
+          </div>
+
+          <div class="field">
+            <label for="fwdRemotePort">Forward: Remote Port</label>
+            <input id="fwdRemotePort" type="number" min="1" max="65535" value="3389" />
+            <span class="hint">Used only in Reverse single port forward mode.</span>
+            <div class="error" id="fwdRemotePortError"></div>
+          </div>
+
+          <div class="field">
+            <label for="testTarget">Test Target IP</label>
+            <input id="testTarget" placeholder="10.10.20.25" />
+            <span class="hint">Optional. If blank, verification commands use &lt;TARGET_IP&gt;.</span>
+            <div class="error" id="testTargetError"></div>
+          </div>
+
+          <div class="field">
+            <label for="testPort">Test TCP Port</label>
+            <input id="testPort" type="number" min="1" max="65535" value="445" />
+            <span class="hint">Used in the TCP connectivity test.</span>
+            <div class="error" id="testPortError"></div>
+          </div>
+
+          <div class="field full">
+            <label for="serverPath">Server Binary / Command</label>
+            <input id="serverPath" value="./chisel" />
+          </div>
+
+          <div class="field full">
+            <label for="clientPath">Client Binary / Command</label>
+            <input id="clientPath" value="./chisel" />
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="primary" id="generateBtn">Generate Commands</button>
+          <button class="secondary" id="downloadReportBtn" disabled>Download Steps Taken</button>
+          <button class="secondary" id="exampleBtn">Load Example</button>
+          <button class="danger-btn" id="clearBtn">Clear</button>
+        </div>
+
+        <div id="formStatus" class="status"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Generated Steps</h2>
+        <div id="output" class="output-empty">
+          Complete the required fields and select <strong>Generate Commands</strong>.
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    const fields = {
+      tunnelMode: $("tunnelMode"),
+      operatorOs: $("operatorOs"),
+      pivotOs: $("pivotOs"),
+      operatorIp: $("operatorIp"),
+      chiselPort: $("chiselPort"),
+      pivotIp: $("pivotIp"),
+      pivotInternalIp: $("pivotInternalIp"),
+      remoteNetworks: $("remoteNetworks"),
+      authCreds: $("authCreds"),
+      fingerprint: $("fingerprint"),
+      socksPort: $("socksPort"),
+      fwdLocalPort: $("fwdLocalPort"),
+      fwdRemoteHost: $("fwdRemoteHost"),
+      fwdRemotePort: $("fwdRemotePort"),
+      testTarget: $("testTarget"),
+      testPort: $("testPort"),
+      serverPath: $("serverPath"),
+      clientPath: $("clientPath")
+    };
+
+    let latestReportText = "";
+
+    const MODE_LABEL = {
+      "reverse-socks": "Reverse SOCKS proxy",
+      "reverse-forward": "Reverse single port forward",
+      "forward-socks": "Forward SOCKS proxy"
+    };
+
+    function buildReportNarrative(config) {
+      const {
+        mode, operatorOs, pivotOs, operatorIp, port, pivotIp, pivotInternalIp,
+        networks, target, testPort, socksPort, auth, fingerprint,
+        fwdLocalPort, fwdRemoteHost, fwdRemotePort
+      } = config;
+
+      const operatorLabel = operatorOs === "linux" ? "Linux/Kali" :
+                            operatorOs === "macos" ? "macOS" : "Windows";
+      const pivotLabel = pivotOs === "windows" ? "Windows" : "Linux";
+      const pivotText = pivotIp === "<PIVOT_IP>" ? "the designated pivot system" : `the pivot system at ${pivotIp}`;
+      const internalText = pivotInternalIp === "<PIVOT_INTERNAL_IP>"
+        ? "its internal network interface"
+        : `its internal interface at ${pivotInternalIp}`;
+      const targetText = target === "<TARGET_IP>" ? "a designated host on the routed network" : target;
+      const authNote = auth ? ` Authentication credentials were configured on both ends of the tunnel so only the operator's client could use it.` : "";
+      const fingerprintNote = fingerprint ? ` The server's host key fingerprint was pinned on the client to prevent a man-in-the-middle substitution of the tunnel endpoint.` : "";
+
+      let flowText;
+      if (mode === "reverse-socks") {
+        flowText = `The tester started a Chisel server on the ${operatorLabel} operator system at ${operatorIp}, listening on TCP port ${port} with reverse tunneling enabled. The tester then started the Chisel client on ${pivotText}, directing it to dial out to ${operatorIp}:${port} and request a reverse SOCKS5 listener.${authNote}${fingerprintNote} This established a SOCKS5 proxy on the operator system at 127.0.0.1:${socksPort} whose traffic is transparently relayed through the pivot into ${internalText} and onward to the remote network scope.`;
+      } else if (mode === "reverse-forward") {
+        flowText = `The tester started a Chisel server on the ${operatorLabel} operator system at ${operatorIp}, listening on TCP port ${port} with reverse tunneling enabled. The tester then started the Chisel client on ${pivotText}, directing it to dial out to ${operatorIp}:${port} and open a reverse forward from operator port ${fwdLocalPort} to ${fwdRemoteHost}:${fwdRemotePort} as reachable from the pivot.${authNote}${fingerprintNote} This allowed the operator to reach the single target service directly at 127.0.0.1:${fwdLocalPort} without provisioning a full SOCKS proxy.`;
+      } else {
+        flowText = `The tester started a Chisel server on ${pivotText} (${pivotLabel}), listening on TCP port ${port}. The tester then started the Chisel client on the ${operatorLabel} operator system, directing it to connect to ${pivotIp}:${port} and request a forward SOCKS5 listener.${authNote}${fingerprintNote} This established a SOCKS5 proxy on the operator system at 127.0.0.1:${socksPort} whose traffic is relayed through the pivot into ${internalText} and onward to the remote network scope.`;
+      }
+
+      return `Chisel Tunnel Establishment - Steps Taken
+================================================
+
+Engagement Activity
+-------------------
+The tester identified the remote network scope available through the pivot as ${networks.join(", ")}. The pivot was documented as a ${pivotLabel} system using ${internalText} to reach the internal lab network.
+
+${flowText}
+
+The tester verified the tunnel was established by confirming the client logged a successful connection to the server, and that the proxy/forward endpoint was listening as expected on the operator system.
+
+Connectivity validation was performed against ${targetText}${testPort ? ` using TCP port ${testPort}` : ""}. The tester used this validation to confirm that traffic could traverse the Chisel tunnel and reach services on the remote network.
+
+Once connectivity was established, the tester used standard assessment tooling through the routed tunnel (via proxychains where a SOCKS proxy was in use, or directly against the forwarded local port otherwise).
+
+At the completion of tunnel-related testing, the tester stopped the Chisel client and server processes and removed any temporary proxychains configuration changes made on the operator system.
+
+Configuration Summary
+---------------------
+Tunnel Mode: ${MODE_LABEL[mode]}
+Operator OS: ${operatorLabel}
+Operator IP: ${operatorIp}
+Pivot OS: ${pivotLabel}
+Pivot IP: ${pivotIp}
+Pivot Internal IP: ${pivotInternalIp}
+Chisel Port: ${port}
+${mode === "reverse-forward" ? `Forwarded Port: 127.0.0.1:${fwdLocalPort} -> ${fwdRemoteHost}:${fwdRemotePort}` : `SOCKS Port: ${socksPort}`}
+Remote Network(s): ${networks.join(", ")}
+Validation Target: ${target}
+Validation TCP Port: ${testPort}
+Auth Configured: ${auth ? "Yes" : "No"}
+Fingerprint Pinned: ${fingerprint ? "Yes" : "No"}
+
+Reporting Note
+--------------
+This activity established a Chisel tunnel through the designated pivot system so the tester could validate connectivity to the authorized internal lab network and perform assessment activities through the pivot path.
+`;
+    }
+
+    function downloadReport() {
+      if (!latestReportText) return;
+      const blob = new Blob([latestReportText], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      const stamp = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `chisel-steps-taken-${stamp}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    function isIPv4(value) {
+      const parts = value.trim().split(".");
+      if (parts.length !== 4) return false;
+      return parts.every(part => {
+        if (!/^\d+$/.test(part)) return false;
+        const n = Number(part);
+        return n >= 0 && n <= 255 && String(n) === String(Number(part));
+      });
+    }
+
+    function isHostnameOrIp(value) {
+      if (isIPv4(value)) return true;
+      return /^[A-Za-z0-9]([A-Za-z0-9.-]{0,253}[A-Za-z0-9])?$/.test(value.trim());
+    }
+
+    function isCIDR(value) {
+      const parts = value.trim().split("/");
+      if (parts.length !== 2) return false;
+      if (!isIPv4(parts[0])) return false;
+      const mask = Number(parts[1]);
+      return Number.isInteger(mask) && mask >= 0 && mask <= 32;
+    }
+
+    function isValidPort(value) {
+      const n = Number(value);
+      return Number.isInteger(n) && n >= 1 && n <= 65535;
+    }
+
+    function isSafeAuth(value) {
+      return /^[^\s:]+:[^\s:]+$/.test(value.trim());
+    }
+
+    function isSafeFingerprint(value) {
+      return /^[A-Za-z0-9:+/=._-]{6,128}$/.test(value.trim());
+    }
+
+    function setError(id, message) {
+      const el = $(id);
+      const input = $(id.replace("Error", ""));
+      el.textContent = message || "";
+      if (input) {
+        input.classList.toggle("invalid", Boolean(message));
+      }
+    }
+
+    function clearErrors() {
+      [
+        "operatorIpError",
+        "chiselPortError",
+        "pivotIpError",
+        "pivotInternalIpError",
+        "remoteNetworksError",
+        "authCredsError",
+        "fingerprintError",
+        "socksPortError",
+        "fwdLocalPortError",
+        "fwdRemoteHostError",
+        "fwdRemotePortError",
+        "testTargetError",
+        "testPortError"
+      ].forEach(id => setError(id, ""));
+    }
+
+    function parseNetworks(value) {
+      return value
+        .split(/[\n,]+/)
+        .map(v => v.trim())
+        .filter(Boolean);
+    }
+
+    function validate() {
+      clearErrors();
+      let ok = true;
+      const mode = fields.tunnelMode.value;
+
+      if (!fields.operatorIp.value.trim()) {
+        setError("operatorIpError", "Operator IP is required.");
+        ok = false;
+      } else if (!isIPv4(fields.operatorIp.value)) {
+        setError("operatorIpError", "Enter a valid IPv4 address.");
+        ok = false;
+      }
+
+      if (!fields.chiselPort.value.trim()) {
+        setError("chiselPortError", "Chisel port is required.");
+        ok = false;
+      } else if (!isValidPort(fields.chiselPort.value)) {
+        setError("chiselPortError", "Port must be between 1 and 65535.");
+        ok = false;
+      }
+
+      if (mode === "forward-socks" && !fields.pivotIp.value.trim()) {
+        setError("pivotIpError", "Pivot IP is required in Forward mode.");
+        ok = false;
+      } else if (fields.pivotIp.value.trim() && !isIPv4(fields.pivotIp.value)) {
+        setError("pivotIpError", "Enter a valid IPv4 address.");
+        ok = false;
+      }
+
+      if (fields.pivotInternalIp.value.trim() && !isIPv4(fields.pivotInternalIp.value)) {
+        setError("pivotInternalIpError", "Enter a valid IPv4 address.");
+        ok = false;
+      }
+
+      const networks = parseNetworks(fields.remoteNetworks.value);
+      if (networks.length === 0) {
+        setError("remoteNetworksError", "At least one remote CIDR is required.");
+        ok = false;
+      } else {
+        const bad = networks.filter(n => !isCIDR(n));
+        if (bad.length) {
+          setError("remoteNetworksError", "Invalid CIDR value(s): " + bad.join(", "));
+          ok = false;
+        }
+      }
+
+      if (fields.authCreds.value.trim() && !isSafeAuth(fields.authCreds.value)) {
+        setError("authCredsError", "Use the form user:pass with no spaces.");
+        ok = false;
+      }
+
+      if (fields.fingerprint.value.trim() && !isSafeFingerprint(fields.fingerprint.value)) {
+        setError("fingerprintError", "Paste the fingerprint as printed by the server (letters, digits, :, +, /, =, ., _, -).");
+        ok = false;
+      }
+
+      if ((mode === "reverse-socks" || mode === "forward-socks")) {
+        if (!fields.socksPort.value.trim() || !isValidPort(fields.socksPort.value)) {
+          setError("socksPortError", "SOCKS port must be between 1 and 65535.");
+          ok = false;
+        }
+      }
+
+      if (mode === "reverse-forward") {
+        if (!fields.fwdLocalPort.value.trim() || !isValidPort(fields.fwdLocalPort.value)) {
+          setError("fwdLocalPortError", "Local port must be between 1 and 65535.");
+          ok = false;
+        }
+        if (!fields.fwdRemoteHost.value.trim()) {
+          setError("fwdRemoteHostError", "Remote host is required for a port forward.");
+          ok = false;
+        } else if (!isHostnameOrIp(fields.fwdRemoteHost.value)) {
+          setError("fwdRemoteHostError", "Enter a valid IPv4 address or hostname.");
+          ok = false;
+        }
+        if (!fields.fwdRemotePort.value.trim() || !isValidPort(fields.fwdRemotePort.value)) {
+          setError("fwdRemotePortError", "Remote port must be between 1 and 65535.");
+          ok = false;
+        }
+      }
+
+      if (fields.testTarget.value.trim() && !isIPv4(fields.testTarget.value)) {
+        setError("testTargetError", "Enter a valid IPv4 address.");
+        ok = false;
+      }
+
+      if (fields.testPort.value.trim() && !isValidPort(fields.testPort.value)) {
+        setError("testPortError", "Port must be between 1 and 65535.");
+        ok = false;
+      }
+
+      return ok;
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function cmdSection(title, body, key) {
+      return `
+        <section class="cmd-section">
+          <div class="cmd-head">
+            <div class="cmd-title">${escapeHtml(title)}</div>
+            <div class="cmd-actions">
+              <label class="cmd-check">
+                <input type="checkbox" class="step-check" data-step="${key}" />
+                <span>Done</span>
+              </label>
+              <button class="copy-btn" data-copy="${key}">Copy</button>
+            </div>
+          </div>
+          <pre id="${key}">${escapeHtml(body)}</pre>
+        </section>
+      `;
+    }
+
+    function updateProgress() {
+      const checks = document.querySelectorAll(".step-check");
+      const total = checks.length;
+      const done = document.querySelectorAll(".step-check:checked").length;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      const fill = $("progressFill");
+      const text = $("progressText");
+      if (fill) fill.style.width = pct + "%";
+      if (text) text.textContent = `${done} / ${total} steps completed (${pct}%)`;
+    }
+
+    function proxychainsConfigPath(operatorOs) {
+      if (operatorOs === "macos") return "/opt/homebrew/etc/proxychains.conf   (Intel: /usr/local/etc/proxychains.conf)";
+      if (operatorOs === "windows") return null;
+      return "/etc/proxychains4.conf   (older installs: /etc/proxychains.conf)";
+    }
+
+    function generate() {
+      const status = $("formStatus");
+
+      if (!validate()) {
+        status.className = "status error-box";
+        status.textContent = "Please correct the highlighted fields before generating commands.";
+        latestReportText = "";
+        $("downloadReportBtn").disabled = true;
+        $("output").innerHTML = '<div class="output-empty">Configuration contains validation errors.</div>';
+        return;
+      }
+
+      status.className = "status ok-box";
+      status.textContent = "Configuration is valid. Commands generated below.";
+
+      const mode = fields.tunnelMode.value;
+      const operatorOs = fields.operatorOs.value;
+      const pivotOs = fields.pivotOs.value;
+      const operatorIp = fields.operatorIp.value.trim();
+      const port = fields.chiselPort.value.trim();
+      const pivotIp = fields.pivotIp.value.trim() || "<PIVOT_IP>";
+      const pivotInternalIp = fields.pivotInternalIp.value.trim() || "<PIVOT_INTERNAL_IP>";
+      const networks = parseNetworks(fields.remoteNetworks.value);
+      const auth = fields.authCreds.value.trim();
+      const fingerprint = fields.fingerprint.value.trim();
+      const socksPort = fields.socksPort.value.trim() || "1080";
+      const fwdLocalPort = fields.fwdLocalPort.value.trim() || "3389";
+      const fwdRemoteHost = fields.fwdRemoteHost.value.trim() || "<REMOTE_HOST>";
+      const fwdRemotePort = fields.fwdRemotePort.value.trim() || "3389";
+      const target = fields.testTarget.value.trim() || "<TARGET_IP>";
+      const testPort = fields.testPort.value.trim() || "445";
+      const serverPath = fields.serverPath.value.trim() || "./chisel";
+      const clientPath = fields.clientPath.value.trim() || "./chisel";
+
+      latestReportText = buildReportNarrative({
+        mode, operatorOs, pivotOs, operatorIp, port, pivotIp, pivotInternalIp,
+        networks, target, testPort, socksPort, auth, fingerprint,
+        fwdLocalPort, fwdRemoteHost, fwdRemotePort
+      });
+      $("downloadReportBtn").disabled = false;
+
+      const authServerFlag = auth ? ` --auth ${auth}` : "";
+      const authClientFlag = auth ? ` --auth ${auth}` : "";
+      const fingerprintFlag = fingerprint ? ` --fingerprint ${fingerprint}` : "";
+
+      // Who runs the server / client depends on mode.
+      const serverIsOperator = mode !== "forward-socks";
+      const serverHost = serverIsOperator ? operatorIp : pivotIp;
+      const serverHostLabel = serverIsOperator ? "Operator" : "Pivot";
+      const serverHostOs = serverIsOperator ? operatorOs : pivotOs;
+      const clientHostLabel = serverIsOperator ? "Pivot" : "Operator";
+      const clientHostOs = serverIsOperator ? pivotOs : operatorOs;
+
+      let serverBin = serverPath;
+      if (serverHostOs === "windows" && serverBin === "./chisel") serverBin = ".\\chisel.exe";
+      let clientBin = clientPath;
+      if (clientHostOs === "windows" && clientBin === "./chisel") clientBin = ".\\chisel.exe";
+
+      let serverCommand;
+      if (serverHostOs === "windows") {
+        serverCommand = `${serverBin} server --host 0.0.0.0 --port ${port}${mode === "forward-socks" ? "" : " --reverse"}${authServerFlag}`;
+      } else {
+        serverCommand = `chmod +x ${serverPath}\n${serverBin} server --host 0.0.0.0 --port ${port}${mode === "forward-socks" ? "" : " --reverse"}${authServerFlag}`;
+      }
+
+      const remoteArg = mode === "reverse-socks" || mode === "forward-socks"
+        ? "socks"
+        : `R:${fwdLocalPort}:${fwdRemoteHost}:${fwdRemotePort}`;
+
+      const connectTarget = serverIsOperator ? `${operatorIp}:${port}` : `${pivotIp}:${port}`;
+
+      let clientCommand;
+      if (clientHostOs === "windows") {
+        clientCommand = `${clientBin} client${authClientFlag}${fingerprintFlag} ${connectTarget} ${remoteArg}`;
+      } else {
+        clientCommand = `chmod +x ${clientPath}\n${clientBin} client${authClientFlag}${fingerprintFlag} ${connectTarget} ${remoteArg}`;
+      }
+
+      // Proxy / forward setup on the operator side.
+      let proxySetup;
+      if (mode === "reverse-socks" || mode === "forward-socks") {
+        const cfgPath = proxychainsConfigPath(operatorOs);
+        if (cfgPath) {
+          proxySetup =
+`# One-time: install proxychains-ng, then point it at the Chisel SOCKS listener.
+echo "socks5 127.0.0.1 ${socksPort}" | sudo tee -a ${cfgPath.split("   ")[0]}
+# Run tools through the tunnel, e.g.:
+proxychains4 curl http://${target}/
+proxychains4 nmap -sT -Pn ${target}`;
+        } else {
+          proxySetup =
+`# Windows has no native proxychains. Options:
+#   - Configure Proxifier / a SOCKS-aware client to use 127.0.0.1:${socksPort}
+#   - Use tools with built-in SOCKS support, e.g.:
+curl --socks5 127.0.0.1:${socksPort} http://${target}/`;
+        }
+      } else {
+        proxySetup =
+`# No proxy config needed - the forwarded port is available directly on the operator system.
+# Reach the target service at:
+127.0.0.1:${fwdLocalPort}`;
+      }
+
+      const verifyTunnel =
+`# On the client's console output, confirm a line similar to:
+#   "Connected to <server>:<port>"
+# On the server's console output, confirm a session was accepted from the client.
+${mode === "reverse-forward"
+  ? `# Confirm the local listener is up on the operator system:\n${operatorOs === "windows" ? `netstat -ano | findstr ${fwdLocalPort}` : `ss -lntp | grep ${fwdLocalPort}`}`
+  : `# Confirm the local SOCKS listener is up on the operator system:\n${operatorOs === "windows" ? `netstat -ano | findstr ${socksPort}` : `ss -lntp | grep ${socksPort}`}`}`;
+
+      const connectivityTest = mode === "reverse-forward"
+        ? (operatorOs === "windows"
+            ? `Test-NetConnection 127.0.0.1 -Port ${fwdLocalPort}`
+            : `nc -vz 127.0.0.1 ${fwdLocalPort}`)
+        : (operatorOs === "windows"
+            ? `# Test through the SOCKS proxy with a SOCKS-aware client, e.g.:\ncurl --socks5 127.0.0.1:${socksPort} http://${target}/`
+            : `proxychains4 nc -vz ${target} ${testPort}\nproxychains4 curl -s -o /dev/null -w "%{http_code}\\n" http://${target}/`);
+
+      const toolExamples = mode === "reverse-forward"
+        ? (operatorOs === "windows"
+            ? `# Examples once the forward is confirmed\nmstsc /v:127.0.0.1:${fwdLocalPort}`
+            : `# Examples once the forward is confirmed\nnc 127.0.0.1 ${fwdLocalPort}\ncurl http://127.0.0.1:${fwdLocalPort}/`)
+        : (operatorOs === "windows"
+            ? `# Examples through the SOCKS proxy (SOCKS-aware tools only)\ncurl --socks5 127.0.0.1:${socksPort} http://${target}/`
+            : `# Examples through proxychains once routing is confirmed\nproxychains4 nmap -sT -Pn ${target}\nproxychains4 curl http://${target}/\nproxychains4 nc -vz ${target} ${testPort}`);
+
+      const cleanupCommands =
+`# Stop the client (Ctrl+C on ${clientHostLabel}) and the server (Ctrl+C on ${serverHostLabel}).
+${mode !== "reverse-forward" && proxychainsConfigPath(operatorOs) ? `# Remove the socks5 line added to ${proxychainsConfigPath(operatorOs).split("   ")[0]}.` : "# No persistent proxy config to remove for this mode."}`;
+
+      const summaryHtml = `
+        <div class="summary">
+          <div class="summary-grid">
+            <div><strong>Mode:</strong> ${escapeHtml(MODE_LABEL[mode])}</div>
+            <div><strong>Chisel Port:</strong> ${escapeHtml(port)}</div>
+            <div><strong>Operator:</strong> ${escapeHtml(operatorIp)}</div>
+            <div><strong>Pivot:</strong> ${escapeHtml(pivotIp)}</div>
+            <div><strong>Pivot Internal:</strong> ${escapeHtml(pivotInternalIp)}</div>
+            <div><strong>Remote Network(s):</strong> ${escapeHtml(networks.join(", "))}</div>
+            <div><strong>Test Target:</strong> ${escapeHtml(target)}</div>
+            <div><strong>${mode === "reverse-forward" ? "Forwarded Port" : "SOCKS Port"}:</strong> ${escapeHtml(mode === "reverse-forward" ? fwdLocalPort : socksPort)}</div>
+          </div>
+        </div>
+      `;
+
+      const topology = `
+        <div class="topology">${escapeHtml(
+`${serverHostLabel} (server): ${serverHost}
+   |
+   | Chisel tunnel ${port}/tcp
+   v
+${clientHostLabel} (client)
+${pivotInternalIp}
+   |
+   v
+${networks.join("\n")}`
+        )}</div>
+      `;
+
+      const progressHtml = `
+        <div class="progress-wrap">
+          <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+          <div class="progress-text" id="progressText">0 / 7 steps completed (0%)</div>
+        </div>
+      `;
+
+      $("output").innerHTML =
+        summaryHtml +
+        topology +
+        progressHtml +
+        cmdSection(`1. ${serverHostLabel} — Start Chisel Server`, serverCommand, "cmdServer") +
+        cmdSection(`2. ${clientHostLabel} — Start Chisel Client`, clientCommand, "cmdClient") +
+        cmdSection("3. Operator — Configure Proxy / Forwarded Port", proxySetup, "cmdProxy") +
+        cmdSection("4. Verify Tunnel Established", verifyTunnel, "cmdVerifyTunnel") +
+        cmdSection("5. Operator — Test Connectivity", connectivityTest, "cmdVerify") +
+        cmdSection("6. Example Routed Tool Usage", toolExamples, "cmdTools") +
+        cmdSection("7. Cleanup", cleanupCommands, "cmdCleanup");
+
+      document.querySelectorAll("[data-copy]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const id = btn.getAttribute("data-copy");
+          const text = $(id).innerText;
+          try {
+            await navigator.clipboard.writeText(text);
+            const original = btn.textContent;
+            btn.textContent = "Copied";
+            setTimeout(() => btn.textContent = original, 1200);
+          } catch (e) {
+            btn.textContent = "Copy failed";
+          }
+        });
+      });
+
+      document.querySelectorAll(".step-check").forEach(cb => {
+        cb.addEventListener("change", () => {
+          const section = cb.closest(".cmd-section");
+          if (section) section.classList.toggle("done", cb.checked);
+          updateProgress();
+        });
+      });
+      updateProgress();
+    }
+
+    $("generateBtn").addEventListener("click", generate);
+    $("downloadReportBtn").addEventListener("click", downloadReport);
+
+    $("exampleBtn").addEventListener("click", () => {
+      fields.tunnelMode.value = "reverse-socks";
+      fields.operatorOs.value = "linux";
+      fields.pivotOs.value = "linux";
+      fields.operatorIp.value = "192.168.56.10";
+      fields.chiselPort.value = "8080";
+      fields.pivotIp.value = "192.168.56.20";
+      fields.pivotInternalIp.value = "10.10.20.10";
+      fields.remoteNetworks.value = "10.10.20.0/24";
+      fields.authCreds.value = "operator:changeme";
+      fields.fingerprint.value = "";
+      fields.socksPort.value = "1080";
+      fields.fwdLocalPort.value = "3389";
+      fields.fwdRemoteHost.value = "10.10.20.5";
+      fields.fwdRemotePort.value = "3389";
+      fields.testTarget.value = "10.10.20.25";
+      fields.testPort.value = "445";
+      fields.serverPath.value = "./chisel";
+      fields.clientPath.value = "./chisel";
+      generate();
+    });
+
+    $("clearBtn").addEventListener("click", () => {
+      fields.tunnelMode.value = "reverse-socks";
+      fields.operatorIp.value = "";
+      fields.chiselPort.value = "8080";
+      fields.pivotIp.value = "";
+      fields.pivotInternalIp.value = "";
+      fields.remoteNetworks.value = "";
+      fields.authCreds.value = "";
+      fields.fingerprint.value = "";
+      fields.socksPort.value = "1080";
+      fields.fwdLocalPort.value = "3389";
+      fields.fwdRemoteHost.value = "";
+      fields.fwdRemotePort.value = "3389";
+      fields.testTarget.value = "";
+      fields.testPort.value = "445";
+      fields.serverPath.value = "./chisel";
+      fields.clientPath.value = "./chisel";
+      clearErrors();
+      latestReportText = "";
+      $("downloadReportBtn").disabled = true;
+      $("formStatus").className = "status";
+      $("formStatus").textContent = "";
+      $("output").innerHTML = '<div class="output-empty">Complete the required fields and select <strong>Generate Commands</strong>.</div>';
+    });
+  </script>
+</body>
+</html>
