@@ -682,7 +682,9 @@ This activity established a Chisel tunnel through the designated pivot system so
     }
 
     function isSafeFingerprint(value) {
-      return /^[A-Za-z0-9:+/=._-]{6,128}$/.test(value.trim());
+      const v = value.trim();
+      if (/^[A-Za-z0-9+/]{43}=$/.test(v)) return true;
+      return /^([0-9a-fA-F]{2}:){15}[0-9a-fA-F]{2}$/.test(v);
     }
 
     function setError(id, message) {
@@ -771,7 +773,7 @@ This activity established a Chisel tunnel through the designated pivot system so
       }
 
       if (fields.fingerprint.value.trim() && !isSafeFingerprint(fields.fingerprint.value)) {
-        setError("fingerprintError", "Paste the fingerprint as printed by the server (letters, digits, :, +, /, =, ., _, -).");
+        setError("fingerprintError", "Paste the full SHA256 fingerprint (44 base64 chars, ending in =) or a full 16-octet MD5 fingerprint.");
         ok = false;
       }
 
@@ -922,8 +924,9 @@ This activity established a Chisel tunnel through the designated pivot system so
         serverCommand = `chmod +x ${serverPath}\n${serverBin} server --host 0.0.0.0 --port ${port}${mode === "forward-socks" ? "" : " --reverse"}${authServerFlag}`;
       }
 
-      const remoteArg = mode === "reverse-socks" || mode === "forward-socks"
-        ? "socks"
+      const remoteArg =
+        mode === "reverse-socks" ? `R:${socksPort}:socks`
+        : mode === "forward-socks" ? `${socksPort}:socks`
         : `R:${fwdLocalPort}:${fwdRemoteHost}:${fwdRemotePort}`;
 
       const connectTarget = serverIsOperator ? `${operatorIp}:${port}` : `${pivotIp}:${port}`;
@@ -961,8 +964,8 @@ curl --socks5 127.0.0.1:${socksPort} http://${target}/`;
       }
 
       const verifyTunnel =
-`# On the client's console output, confirm a line similar to:
-#   "Connected to <server>:<port>"
+`# On the client's console output, confirm it is connecting/connected:
+#   "Connecting to <server>:<port>"
 # On the server's console output, confirm a session was accepted from the client.
 ${mode === "reverse-forward"
   ? `# Confirm the local listener is up on the operator system:\n${operatorOs === "windows" ? `netstat -ano | findstr ${fwdLocalPort}` : `ss -lntp | grep ${fwdLocalPort}`}`
