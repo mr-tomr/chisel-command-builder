@@ -910,18 +910,22 @@ This activity established a Chisel tunnel through the designated pivot system so
       const serverHostLabel = serverIsOperator ? "Operator" : "Pivot";
       const serverHostOs = serverIsOperator ? operatorOs : pivotOs;
       const clientHostLabel = serverIsOperator ? "Pivot" : "Operator";
+      const clientHostIp = serverIsOperator ? pivotIp : operatorIp;
       const clientHostOs = serverIsOperator ? pivotOs : operatorOs;
+
+      const hostHeader = (label, ip, os) =>
+        `${os === "windows" ? "REM" : "#"} Run on ${label} (${ip})\n`;
 
       let serverBin = serverPath;
       if (serverHostOs === "windows" && serverBin === "./chisel") serverBin = ".\\chisel.exe";
       let clientBin = clientPath;
       if (clientHostOs === "windows" && clientBin === "./chisel") clientBin = ".\\chisel.exe";
 
-      let serverCommand;
+      let serverCommand = hostHeader(serverHostLabel, serverHost, serverHostOs);
       if (serverHostOs === "windows") {
-        serverCommand = `${serverBin} server --host 0.0.0.0 --port ${port}${mode === "forward-socks" ? "" : " --reverse"}${authServerFlag}`;
+        serverCommand += `${serverBin} server --host 0.0.0.0 --port ${port}${mode === "forward-socks" ? "" : " --reverse"}${authServerFlag}`;
       } else {
-        serverCommand = `chmod +x ${serverPath}\n${serverBin} server --host 0.0.0.0 --port ${port}${mode === "forward-socks" ? "" : " --reverse"}${authServerFlag}`;
+        serverCommand += `chmod +x ${serverPath}\n${serverBin} server --host 0.0.0.0 --port ${port}${mode === "forward-socks" ? "" : " --reverse"}${authServerFlag}`;
       }
 
       const remoteArg =
@@ -931,39 +935,41 @@ This activity established a Chisel tunnel through the designated pivot system so
 
       const connectTarget = serverIsOperator ? `${operatorIp}:${port}` : `${pivotIp}:${port}`;
 
-      let clientCommand;
+      let clientCommand = hostHeader(clientHostLabel, clientHostIp, clientHostOs);
       if (clientHostOs === "windows") {
-        clientCommand = `${clientBin} client${authClientFlag}${fingerprintFlag} ${connectTarget} ${remoteArg}`;
+        clientCommand += `${clientBin} client${authClientFlag}${fingerprintFlag} ${connectTarget} ${remoteArg}`;
       } else {
-        clientCommand = `chmod +x ${clientPath}\n${clientBin} client${authClientFlag}${fingerprintFlag} ${connectTarget} ${remoteArg}`;
+        clientCommand += `chmod +x ${clientPath}\n${clientBin} client${authClientFlag}${fingerprintFlag} ${connectTarget} ${remoteArg}`;
       }
 
       // Proxy / forward setup on the operator side.
-      let proxySetup;
+      let proxySetup = hostHeader("Operator", operatorIp, operatorOs);
       if (mode === "reverse-socks" || mode === "forward-socks") {
         const cfgPath = proxychainsConfigPath(operatorOs);
         if (cfgPath) {
-          proxySetup =
+          proxySetup +=
 `# One-time: install proxychains-ng, then point it at the Chisel SOCKS listener.
 echo "socks5 127.0.0.1 ${socksPort}" | sudo tee -a ${cfgPath.split("   ")[0]}
 # Run tools through the tunnel, e.g.:
 proxychains4 curl http://${target}/
 proxychains4 nmap -sT -Pn ${target}`;
         } else {
-          proxySetup =
+          proxySetup +=
 `# Windows has no native proxychains. Options:
 #   - Configure Proxifier / a SOCKS-aware client to use 127.0.0.1:${socksPort}
 #   - Use tools with built-in SOCKS support, e.g.:
 curl --socks5 127.0.0.1:${socksPort} http://${target}/`;
         }
       } else {
-        proxySetup =
+        proxySetup +=
 `# No proxy config needed - the forwarded port is available directly on the operator system.
 # Reach the target service at:
 127.0.0.1:${fwdLocalPort}`;
       }
 
       const verifyTunnel =
+hostHeader(clientHostLabel, clientHostIp, clientHostOs) +
+hostHeader(serverHostLabel, serverHost, serverHostOs) +
 `# On the client's console output, confirm it is connecting/connected:
 #   "Connecting to <server>:<port>"
 # On the server's console output, confirm a session was accepted from the client.
@@ -971,23 +977,24 @@ ${mode === "reverse-forward"
   ? `# Confirm the local listener is up on the operator system:\n${operatorOs === "windows" ? `netstat -ano | findstr ${fwdLocalPort}` : `ss -lntp | grep ${fwdLocalPort}`}`
   : `# Confirm the local SOCKS listener is up on the operator system:\n${operatorOs === "windows" ? `netstat -ano | findstr ${socksPort}` : `ss -lntp | grep ${socksPort}`}`}`;
 
-      const connectivityTest = mode === "reverse-forward"
+      const connectivityTest = hostHeader("Operator", operatorIp, operatorOs) + (mode === "reverse-forward"
         ? (operatorOs === "windows"
             ? `Test-NetConnection 127.0.0.1 -Port ${fwdLocalPort}`
             : `nc -vz 127.0.0.1 ${fwdLocalPort}`)
         : (operatorOs === "windows"
             ? `# Test through the SOCKS proxy with a SOCKS-aware client, e.g.:\ncurl --socks5 127.0.0.1:${socksPort} http://${target}/`
-            : `proxychains4 nc -vz ${target} ${testPort}\nproxychains4 curl -s -o /dev/null -w "%{http_code}\\n" http://${target}/`);
+            : `proxychains4 nc -vz ${target} ${testPort}\nproxychains4 curl -s -o /dev/null -w "%{http_code}\\n" http://${target}/`));
 
-      const toolExamples = mode === "reverse-forward"
+      const toolExamples = hostHeader("Operator", operatorIp, operatorOs) + (mode === "reverse-forward"
         ? (operatorOs === "windows"
             ? `# Examples once the forward is confirmed\nmstsc /v:127.0.0.1:${fwdLocalPort}`
             : `# Examples once the forward is confirmed\nnc 127.0.0.1 ${fwdLocalPort}\ncurl http://127.0.0.1:${fwdLocalPort}/`)
         : (operatorOs === "windows"
             ? `# Examples through the SOCKS proxy (SOCKS-aware tools only)\ncurl --socks5 127.0.0.1:${socksPort} http://${target}/`
-            : `# Examples through proxychains once routing is confirmed\nproxychains4 nmap -sT -Pn ${target}\nproxychains4 curl http://${target}/\nproxychains4 nc -vz ${target} ${testPort}`);
+            : `# Examples through proxychains once routing is confirmed\nproxychains4 nmap -sT -Pn ${target}\nproxychains4 curl http://${target}/\nproxychains4 nc -vz ${target} ${testPort}`));
 
       const cleanupCommands =
+hostHeader(clientHostLabel + " + " + serverHostLabel, `${clientHostIp} + ${serverHost}`, clientHostOs) +
 `# Stop the client (Ctrl+C on ${clientHostLabel}) and the server (Ctrl+C on ${serverHostLabel}).
 ${mode !== "reverse-forward" && proxychainsConfigPath(operatorOs) ? `# Remove the socks5 line added to ${proxychainsConfigPath(operatorOs).split("   ")[0]}.` : "# No persistent proxy config to remove for this mode."}`;
 
@@ -1034,10 +1041,10 @@ ${networks.join("\n")}`
         cmdSection(`1. ${serverHostLabel} — Start Chisel Server`, serverCommand, "cmdServer") +
         cmdSection(`2. ${clientHostLabel} — Start Chisel Client`, clientCommand, "cmdClient") +
         cmdSection("3. Operator — Configure Proxy / Forwarded Port", proxySetup, "cmdProxy") +
-        cmdSection("4. Verify Tunnel Established", verifyTunnel, "cmdVerifyTunnel") +
+        cmdSection(`4. ${serverHostLabel} + ${clientHostLabel} — Verify Tunnel Established`, verifyTunnel, "cmdVerifyTunnel") +
         cmdSection("5. Operator — Test Connectivity", connectivityTest, "cmdVerify") +
-        cmdSection("6. Example Routed Tool Usage", toolExamples, "cmdTools") +
-        cmdSection("7. Cleanup", cleanupCommands, "cmdCleanup");
+        cmdSection("6. Operator — Example Routed Tool Usage", toolExamples, "cmdTools") +
+        cmdSection(`7. ${serverHostLabel} + ${clientHostLabel} — Cleanup`, cleanupCommands, "cmdCleanup");
 
       document.querySelectorAll("[data-copy]").forEach(btn => {
         btn.addEventListener("click", async () => {
